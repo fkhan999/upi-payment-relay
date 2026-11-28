@@ -6,8 +6,25 @@ import com.upirelay.app.domain.model.UpiPaymentRequest
 enum class RelayScreen {
     REQUEST,
     QR_RELAY,
-    INSTRUCTIONS
+    INSTRUCTIONS,
+    TOOLS
 }
+
+sealed interface ScannedQrState {
+    data object Idle : ScannedQrState
+    data object Decoding : ScannedQrState
+    data class UpiFound(val request: UpiPaymentRequest, val rawContent: String) : ScannedQrState
+    data class NonUpiOrError(val message: String, val rawContent: String? = null) : ScannedQrState
+}
+
+data class BankAccountFormState(
+    val accountNumber: String = "",
+    val ifscCode: String = "",
+    val payeeName: String = "",
+    val amount: String = "",
+    val note: String = "",
+    val error: String? = null
+)
 
 sealed interface IntentState {
     data object Empty : IntentState
@@ -39,5 +56,7 @@ data class RelayUiState(
     val intentState: IntentState = IntentState.Empty,
     val qrState: QrState = QrState.Idle,
     val currentScreen: RelayScreen = RelayScreen.REQUEST,
-    val manualUriInput: String = ""
+    val manualUriInput: String = "",
+    val scannedQrState: ScannedQrState = ScannedQrState.Idle,
+    val bankForm: BankAccountFormState = BankAccountFormState()
 )

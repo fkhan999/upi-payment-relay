@@ -44,6 +44,7 @@ fun PaymentRequestScreen(
     onLoadSample: () -> Unit,
     onGenerateQr: () -> Unit,
     onClearRequest: () -> Unit,
+    onOpenTools: () -> Unit,
     onOpenInstructions: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -60,6 +61,7 @@ fun PaymentRequestScreen(
                 onManualUriChange = onManualUriChange,
                 onSubmitManualUri = onSubmitManualUri,
                 onLoadSample = onLoadSample,
+                onOpenTools = onOpenTools,
                 onOpenInstructions = onOpenInstructions
             )
 
@@ -86,6 +88,7 @@ private fun ColumnScope.EmptyIntentContent(
     onManualUriChange: (String) -> Unit,
     onSubmitManualUri: () -> Unit,
     onLoadSample: () -> Unit,
+    onOpenTools: () -> Unit,
     onOpenInstructions: () -> Unit
 ) {
     RelayNoticeBanner(
@@ -129,6 +132,13 @@ private fun ColumnScope.EmptyIntentContent(
                 Text("Load Sample Payment Request")
             }
         }
+    }
+
+    OutlinedButton(
+        onClick = onOpenTools,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Text("UPI Tools (Scan QR / Account + IFSC)")
     }
 
     TextButton(

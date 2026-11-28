@@ -7,9 +7,13 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -28,6 +32,7 @@ import com.upirelay.app.ui.components.formatUpiAmount
 import com.upirelay.app.ui.screens.InstructionsScreen
 import com.upirelay.app.ui.screens.PaymentRequestScreen
 import com.upirelay.app.ui.screens.QrRelayScreen
+import com.upirelay.app.ui.screens.ToolsScreen
 import com.upirelay.app.ui.theme.UpiPaymentRelayTheme
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -51,8 +56,23 @@ class MainActivity : ComponentActivity() {
                 val snackbarHostState = remember { SnackbarHostState() }
                 val scope = rememberCoroutineScope()
 
+                val qrScannerLauncher = rememberLauncherForActivityResult(ScanContract()) { result ->
+                    if (result.contents != null) {
+                        viewModel.onScannedQrText(result.contents)
+                    }
+                }
+
+                val galleryPickerLauncher = rememberLauncherForActivityResult(
+                    ActivityResultContracts.GetContent()
+                ) { uri ->
+                    if (uri != null) {
+                        viewModel.decodeQrFromImage(this@MainActivity, uri)
+                    }
+                }
+
                 val backDestination = when (uiState.currentScreen) {
                     RelayScreen.QR_RELAY -> RelayScreen.REQUEST
+                    RelayScreen.TOOLS -> RelayScreen.REQUEST
                     RelayScreen.INSTRUCTIONS -> if (uiState.intentState is IntentState.Valid &&
                         uiState.qrState !is com.upirelay.app.ui.QrState.Idle
                     ) {
@@ -71,6 +91,7 @@ class MainActivity : ComponentActivity() {
                     RelayScreen.REQUEST -> "Payment Request"
                     RelayScreen.QR_RELAY -> "QR Payment Relay"
                     RelayScreen.INSTRUCTIONS -> "Payment Instructions"
+                    RelayScreen.TOOLS -> "UPI Tools"
                 }
 
                 Scaffold(
@@ -79,6 +100,11 @@ class MainActivity : ComponentActivity() {
                             title = topBarTitle,
                             showBack = backDestination != null,
                             onBack = { backDestination?.let { viewModel.navigateTo(it) } },
+                            onOpenTools = if (uiState.currentScreen != RelayScreen.TOOLS) {
+                                { viewModel.navigateTo(RelayScreen.TOOLS) }
+                            } else {
+                                null
+                            },
                             onOpenInstructions = if (uiState.currentScreen != RelayScreen.INSTRUCTIONS) {
                                 { viewModel.navigateTo(RelayScreen.INSTRUCTIONS) }
                             } else {
@@ -98,7 +124,35 @@ class MainActivity : ComponentActivity() {
                                 onLoadSample = viewModel::loadSampleRequest,
                                 onGenerateQr = viewModel::generatePaymentQr,
                                 onClearRequest = viewModel::clearRequest,
+                                onOpenTools = { viewModel.navigateTo(RelayScreen.TOOLS) },
                                 onOpenInstructions = { viewModel.navigateTo(RelayScreen.INSTRUCTIONS) },
+                                modifier = Modifier.padding(innerPadding)
+                            )
+                        }
+
+                        RelayScreen.TOOLS -> {
+                            ToolsScreen(
+                                scannedQrState = uiState.scannedQrState,
+                                bankForm = uiState.bankForm,
+                                onScanWithCamera = {
+                                    val options = ScanOptions().apply {
+                                        setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+                                        setPrompt("Scan a UPI QR code")
+                                        setBeepEnabled(false)
+                                        setOrientationLocked(false)
+                                    }
+                                    qrScannerLauncher.launch(options)
+                                },
+                                onPickQrImage = { galleryPickerLauncher.launch("image/*") },
+                                onCopyUpiId = { vpa ->
+                                    copyPlainText("UPI ID", vpa)
+                                    scope.launch {
+                                        snackbarHostState.showSnackbar("Copied UPI ID: $vpa")
+                                    }
+                                },
+                                onRelayScannedUpi = viewModel::relayScannedUpi,
+                                onUpdateBankForm = viewModel::updateBankForm,
+                                onGenerateBankQr = viewModel::generateBankAccountQr,
                                 modifier = Modifier.padding(innerPadding)
                             )
                         }
@@ -155,6 +209,11 @@ class MainActivity : ComponentActivity() {
         viewModel.onIncomingUri(rawUri = dataString, intentToken = token)
     }
 
+    private fun copyPlainText(label: String, text: String) {
+        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
+    }
+
     private fun copyPaymentDetails(request: UpiPaymentRequest, uri: String) {
         val summary = buildString {
             appendLine("UPI Payment Request")
@@ -165,8 +224,7 @@ class MainActivity : ComponentActivity() {
             request.transactionRef?.let { appendLine("Ref: $it") }
             append("URI: $uri")
         }
-        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        clipboard.setPrimaryClip(ClipData.newPlainText("UPI Payment Details", summary))
+        copyPlainText("UPI Payment Details", summary)
     }
 
     private fun returnToSourceApp() {

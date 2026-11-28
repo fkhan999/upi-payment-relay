@@ -1,45 +1,48 @@
-<?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- Top-left QR finder square -->
+    <!-- Rounded white card backdrop inside safe zone -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M30,30 h18 v18 h-18 z M34,34 v10 h10 v-10 z" />
+        android:pathData="M30,24 h48 a6,6 0 0 1 6,6 v48 a6,6 0 0 1 -6,6 h-48 a6,6 0 0 1 -6,-6 v-48 a6,6 0 0 1 6,-6 z" />
+
+    <!-- Top-left QR finder -->
     <path
-        android:fillColor="#FFFFFF"
+        android:fillColor="#0A4F44"
+        android:pathData="M31,31 h16 v16 h-16 z M34.5,34.5 v9 h9 v-9 z" />
+    <path
+        android:fillColor="#0A4F44"
         android:pathData="M37,37 h4 v4 h-4 z" />
 
-    <!-- Top-right QR finder square -->
+    <!-- Top-right QR finder -->
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M60,30 h18 v18 h-18 z M64,34 v10 h10 v-10 z" />
+        android:fillColor="#0A4F44"
+        android:pathData="M61,31 h16 v16 h-16 z M64.5,34.5 v9 h9 v-9 z" />
     <path
-        android:fillColor="#FFFFFF"
+        android:fillColor="#0A4F44"
         android:pathData="M67,37 h4 v4 h-4 z" />
 
-    <!-- Bottom-left QR finder square -->
+    <!-- Bottom-left QR finder -->
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M30,60 h18 v18 h-18 z M34,64 v10 h10 v-10 z" />
+        android:fillColor="#0A4F44"
+        android:pathData="M31,61 h16 v16 h-16 z M34.5,64.5 v9 h9 v-9 z" />
     <path
-        android:fillColor="#FFFFFF"
+        android:fillColor="#0A4F44"
         android:pathData="M37,67 h4 v4 h-4 z" />
 
-    <!-- Bottom-right relay / QR modules -->
+    <!-- QR data modules -->
+    <path
+        android:fillColor="#0A4F44"
+        android:pathData="M52,33 h5 v5 h-5 z M52,42 h5 v5 h-5 z M33,52 h5 v5 h-5 z M42,52 h5 v5 h-5 z M52,52 h5 v5 h-5 z" />
+
+    <!-- Accent relay badge in bottom-right -->
+    <path
+        android:fillColor="#0F6D5E"
+        android:pathData="M68,68 m-12,0 a12,12 0 1,0 24,0 a12,12 0 1,0 -24,0" />
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M56,56 h6 v6 h-6 z" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M66,56 h12 v6 h-12 z" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M56,66 h6 v12 h-6 z" />
-    <path
-        android:fillColor="#C9F2E8"
-        android:pathData="M66,66 h12 v12 h-12 z" />
+        android:pathData="M62,67 h8.5 l-3,-3 l1.7,-1.7 l5.8,5.7 l-5.8,5.7 l-1.7,-1.7 l3,-3 h-8.5 z" />
 </vector>

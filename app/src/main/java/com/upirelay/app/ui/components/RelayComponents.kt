@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.WarningAmber
@@ -36,6 +37,7 @@ fun RelayTopBar(
     title: String,
     showBack: Boolean = false,
     onBack: (() -> Unit)? = null,
+    onOpenTools: (() -> Unit)? = null,
     onOpenInstructions: (() -> Unit)? = null
 ) {
     CenterAlignedTopAppBar(
@@ -57,6 +59,14 @@ fun RelayTopBar(
             }
         },
         actions = {
+            if (onOpenTools != null) {
+                IconButton(onClick = onOpenTools) {
+                    Icon(
+                        imageVector = Icons.Outlined.Build,
+                        contentDescription = "UPI Tools"
+                    )
+                }
+            }
             if (onOpenInstructions != null) {
                 IconButton(onClick = onOpenInstructions) {
                     Icon(

@@ -1,9 +1,13 @@
 package com.upirelay.app.ui
 
+import android.content.Context
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.upirelay.app.data.qr.QrCodeGenerator
+import com.upirelay.app.data.qr.QrImageDecoder
 import com.upirelay.app.domain.model.UpiParseResult
+import com.upirelay.app.domain.upi.BankAccountUpiBuilder
 import com.upirelay.app.domain.upi.UpiUriBuilder
 import com.upirelay.app.domain.upi.UpiUriParser
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -13,7 +17,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 class RelayViewModel(
-    private val qrCodeGenerator: QrCodeGenerator = QrCodeGenerator()
+    private val qrCodeGenerator: QrCodeGenerator = QrCodeGenerator(),
+    private val qrImageDecoder: QrImageDecoder = QrImageDecoder()
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(RelayUiState())
@@ -79,6 +84,104 @@ class RelayViewModel(
 
     fun navigateTo(screen: RelayScreen) {
         _uiState.update { it.copy(currentScreen = screen) }
+    }
+
+    fun onScannedQrText(rawText: String?) {
+        if (rawText.isNullOrBlank()) {
+            _uiState.update {
+                it.copy(scannedQrState = ScannedQrState.NonUpiOrError("No QR content was captured."))
+            }
+            return
+        }
+        when (val parsed = UpiUriParser.parse(rawText)) {
+            is UpiParseResult.Success -> {
+                _uiState.update {
+                    it.copy(scannedQrState = ScannedQrState.UpiFound(parsed.request, rawText))
+                }
+            }
+
+            is UpiParseResult.Invalid -> {
+                _uiState.update {
+                    it.copy(
+                        scannedQrState = ScannedQrState.NonUpiOrError(
+                            message = parsed.reason,
+                            rawContent = rawText
+                        )
+                    )
+                }
+            }
+
+            is UpiParseResult.NotUpi -> {
+                _uiState.update {
+                    it.copy(
+                        scannedQrState = ScannedQrState.NonUpiOrError(
+                            message = "QR code does not contain a UPI payment URI.",
+                            rawContent = rawText
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    fun decodeQrFromImage(context: Context, imageUri: Uri) {
+        _uiState.update { it.copy(scannedQrState = ScannedQrState.Decoding) }
+        viewModelScope.launch {
+            val decoded = qrImageDecoder.decodeFromUri(context, imageUri)
+            decoded.fold(
+                onSuccess = { text -> onScannedQrText(text) },
+                onFailure = { err ->
+                    _uiState.update {
+                        it.copy(
+                            scannedQrState = ScannedQrState.NonUpiOrError(
+                                err.message ?: "Could not detect a QR code in the selected image."
+                            )
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    fun relayScannedUpi() {
+        val found = _uiState.value.scannedQrState as? ScannedQrState.UpiFound ?: return
+        processUri(found.rawContent)
+    }
+
+    fun updateBankForm(transform: (BankAccountFormState) -> BankAccountFormState) {
+        _uiState.update { it.copy(bankForm = transform(it.bankForm).copy(error = null)) }
+    }
+
+    fun generateBankAccountQr() {
+        val form = _uiState.value.bankForm
+        when (
+            val result = BankAccountUpiBuilder.build(
+                accountNumber = form.accountNumber,
+                ifscCode = form.ifscCode,
+                payeeName = form.payeeName,
+                amount = form.amount,
+                note = form.note
+            )
+        ) {
+            is BankAccountUpiBuilder.BuildResult.Invalid -> {
+                _uiState.update { it.copy(bankForm = form.copy(error = result.reason)) }
+            }
+
+            is BankAccountUpiBuilder.BuildResult.Success -> {
+                qrGenerationCounter = 0
+                _uiState.update {
+                    it.copy(
+                        intentState = IntentState.Valid(
+                            request = result.request,
+                            reconstructedUri = result.uri
+                        ),
+                        qrState = QrState.Generating,
+                        currentScreen = RelayScreen.QR_RELAY
+                    )
+                }
+                renderQrBitmap(result.uri)
+            }
+        }
     }
 
     private fun processUri(rawUri: String?) {
