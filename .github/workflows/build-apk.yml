@@ -90,4 +90,5 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: ${{ env.APK_PATH }}
+          body_path: CHANGELOG.md
           generate_release_notes: true
