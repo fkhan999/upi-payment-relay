@@ -20,6 +20,7 @@ When they're done, tap **Mark Payment Done** to return to your original app and 
 
 ## When Is This Useful?
 
+- **No QR is shown on mobile:** On Android, both mobile websites and shopping apps jump straight to UPI apps without ever showing a QR code—so a friend next to you can't scan your screen. **UPI Payment Relay** turns that invisible UPI link into a scannable QR code.
 - **Your bank's UPI server is down** right when you're trying to check out.
 - **You hit your daily UPI limit** or have low balance in your account, and a friend/family member is paying for you.
 - **You're using a secondary phone or tablet** that doesn't have your SIM card or banking app installed.
