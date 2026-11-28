@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Share
@@ -53,6 +54,7 @@ fun QrRelayScreen(
     onShareUri: (String) -> Unit,
     onRegenerateQr: () -> Unit,
     onBackToDetails: () -> Unit,
+    onMarkPaymentDone: () -> Unit,
     onOpenInstructions: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -192,6 +194,28 @@ fun QrRelayScreen(
                 Text("Back to payment details")
             }
         }
+
+        Button(
+            onClick = onMarkPaymentDone,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(50.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.CheckCircle,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.size(8.dp))
+            Text("Mark Payment Done")
+        }
+
+        Text(
+            text = "Returns to the original app. Verify payment directly with the recipient.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
 
         TextButton(onClick = onOpenInstructions) {
             Text("How to pay using this QR")

@@ -119,6 +119,7 @@ class MainActivity : ComponentActivity() {
                                     onShareUri = { uri -> sharePaymentUri(uri) },
                                     onRegenerateQr = viewModel::regenerateQr,
                                     onBackToDetails = { viewModel.navigateTo(RelayScreen.REQUEST) },
+                                    onMarkPaymentDone = { returnToSourceApp() },
                                     onOpenInstructions = { viewModel.navigateTo(RelayScreen.INSTRUCTIONS) },
                                     modifier = Modifier.padding(innerPadding)
                                 )
@@ -166,6 +167,16 @@ class MainActivity : ComponentActivity() {
         }
         val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         clipboard.setPrimaryClip(ClipData.newPlainText("UPI Payment Details", summary))
+    }
+
+    private fun returnToSourceApp() {
+        val launchedFromExternalIntent = intent?.action == Intent.ACTION_VIEW ||
+            callingActivity != null ||
+            !isTaskRoot
+        viewModel.clearRequest()
+        if (launchedFromExternalIntent) {
+            finish()
+        }
     }
 
     private fun sharePaymentUri(uri: String) {
