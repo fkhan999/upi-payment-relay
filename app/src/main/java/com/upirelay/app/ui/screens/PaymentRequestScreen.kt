@@ -2,6 +2,7 @@ package com.upirelay.app.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -80,7 +81,7 @@ fun PaymentRequestScreen(
 }
 
 @Composable
-private fun EmptyIntentContent(
+private fun ColumnScope.EmptyIntentContent(
     manualUriInput: String,
     onManualUriChange: (String) -> Unit,
     onSubmitManualUri: () -> Unit,
@@ -139,7 +140,7 @@ private fun EmptyIntentContent(
 }
 
 @Composable
-private fun InvalidIntentContent(
+private fun ColumnScope.InvalidIntentContent(
     reason: String,
     rawUri: String?,
     onReset: () -> Unit,
@@ -195,7 +196,7 @@ private fun InvalidIntentContent(
 }
 
 @Composable
-private fun ValidRequestContent(
+private fun ColumnScope.ValidRequestContent(
     request: UpiPaymentRequest,
     onGenerateQr: () -> Unit,
     onOpenInstructions: () -> Unit,
