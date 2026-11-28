@@ -267,6 +267,9 @@ class MainActivity : ComponentActivity() {
 
                         RelayScreen.INSTRUCTIONS -> {
                             InstructionsScreen(
+                                appVersion = getAppVersionName(),
+                                onOpenSource = { openExternalUrl(REPO_URL) },
+                                onCheckUpdates = { openExternalUrl(RELEASES_URL) },
                                 onBack = {
                                     viewModel.navigateTo(backDestination ?: RelayScreen.REQUEST)
                                 },
@@ -345,7 +348,21 @@ class MainActivity : ComponentActivity() {
         startActivity(Intent.createChooser(sendIntent, "Share UPI Payment URI"))
     }
 
+    private fun getAppVersionName(): String = runCatching {
+        packageManager.getPackageInfo(packageName, 0).versionName ?: "1.0.0"
+    }.getOrDefault("1.0.0")
+
+    private fun openExternalUrl(url: String) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        } catch (_: ActivityNotFoundException) {
+            // No browser available
+        }
+    }
+
     companion object {
         private const val LAUNCHER_SPLASH_DURATION_MS = 700L
+        private const val REPO_URL = "https://github.com/fkhan999/upi-payment-relay"
+        private const val RELEASES_URL = "https://github.com/fkhan999/upi-payment-relay/releases/latest"
     }
 }
