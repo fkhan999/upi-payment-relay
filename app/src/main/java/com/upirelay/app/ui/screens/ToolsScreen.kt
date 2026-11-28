@@ -15,10 +15,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.QrCodeScanner
+import androidx.compose.material.icons.outlined.Upload
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -63,6 +65,8 @@ fun ToolsScreen(
     onDeleteHistoryEntry: (String) -> Unit,
     onDeleteHistoryGroup: (Set<String>) -> Unit,
     onClearScannedHistory: () -> Unit,
+    onBackupHistory: () -> Unit,
+    onRestoreHistory: () -> Unit,
     onUpdateCreateUpiForm: ((CreateUpiFormState) -> CreateUpiFormState) -> Unit,
     onGenerateCustomUpiQr: () -> Unit,
     onUpdateBankForm: ((BankAccountFormState) -> BankAccountFormState) -> Unit,
@@ -282,6 +286,38 @@ fun ToolsScreen(
                         TextButton(onClick = onClearScannedHistory) {
                             Text("Clear All")
                         }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = onBackupHistory,
+                        enabled = scannedHistory.isNotEmpty(),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Download,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.size(6.dp))
+                        Text("Backup")
+                    }
+
+                    OutlinedButton(
+                        onClick = onRestoreHistory,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Upload,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.size(6.dp))
+                        Text("Restore")
                     }
                 }
 

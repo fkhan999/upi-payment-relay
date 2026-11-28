@@ -88,7 +88,57 @@ class ScannedQrHistoryStore(context: Context) {
         return emptyList()
     }
 
+    fun exportJson(): String {
+        val entries = loadAll()
+        val root = JSONObject().apply {
+            put("version", 1)
+            put("exportedAtMillis", System.currentTimeMillis())
+            put("entries", toJsonArray(entries))
+        }
+        return root.toString(2)
+    }
+
+    fun importJson(rawJson: String): Result<List<ScannedQrHistoryEntry>> = runCatching {
+        val trimmed = rawJson.trim()
+        val array = if (trimmed.startsWith("[")) {
+            JSONArray(trimmed)
+        } else {
+            JSONObject(trimmed).getJSONArray("entries")
+        }
+
+        val imported = buildList(array.length()) {
+            for (i in 0 until array.length()) {
+                val obj = array.getJSONObject(i)
+                val rawUri = obj.getString("rawUri")
+                add(
+                    ScannedQrHistoryEntry(
+                        id = obj.optString("id").takeIf { it.isNotEmpty() }
+                            ?: UUID.randomUUID().toString(),
+                        rawUri = rawUri,
+                        payeeVpa = obj.optString("payeeVpa").takeIf { it.isNotEmpty() },
+                        payeeName = obj.optString("payeeName").takeIf { it.isNotEmpty() },
+                        amount = obj.optString("amount").takeIf { it.isNotEmpty() },
+                        currency = obj.optString("currency").takeIf { it.isNotEmpty() },
+                        scannedAtMillis = obj.optLong("scannedAtMillis", System.currentTimeMillis())
+                    )
+                )
+            }
+        }
+
+        val mergedByUri = LinkedHashMap<String, ScannedQrHistoryEntry>()
+        for (entry in (loadAll() + imported).sortedByDescending { it.scannedAtMillis }) {
+            mergedByUri.putIfAbsent(entry.rawUri, entry)
+        }
+        val merged = mergedByUri.values.toList()
+        save(merged)
+        merged
+    }
+
     private fun save(entries: List<ScannedQrHistoryEntry>) {
+        prefs.edit().putString(KEY_HISTORY, toJsonArray(entries).toString()).apply()
+    }
+
+    private fun toJsonArray(entries: List<ScannedQrHistoryEntry>): JSONArray {
         val array = JSONArray()
         for (entry in entries) {
             val obj = JSONObject().apply {
@@ -102,7 +152,7 @@ class ScannedQrHistoryStore(context: Context) {
             }
             array.put(obj)
         }
-        prefs.edit().putString(KEY_HISTORY, array.toString()).apply()
+        return array
     }
 
     companion object {

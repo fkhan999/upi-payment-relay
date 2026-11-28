@@ -14,11 +14,13 @@ import com.upirelay.app.domain.model.UpiPaymentRequest
 import com.upirelay.app.domain.upi.BankAccountUpiBuilder
 import com.upirelay.app.domain.upi.UpiUriBuilder
 import com.upirelay.app.domain.upi.UpiUriParser
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class RelayViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -182,6 +184,35 @@ class RelayViewModel(application: Application) : AndroidViewModel(application) {
     fun clearScannedHistory() {
         val updated = historyStore.clear()
         _uiState.update { it.copy(scannedHistory = updated) }
+    }
+
+    fun exportHistoryJson(): String = historyStore.exportJson()
+
+    fun importHistoryFromUri(
+        context: Context,
+        uri: Uri,
+        onResult: (Result<Int>) -> Unit
+    ) {
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val json = context.contentResolver.openInputStream(uri)
+                        ?.bufferedReader()
+                        ?.use { it.readText() }
+                        ?: error("Could not read selected backup file.")
+                    historyStore.importJson(json).getOrThrow()
+                }
+            }
+            result.fold(
+                onSuccess = { merged ->
+                    _uiState.update { it.copy(scannedHistory = merged) }
+                    onResult(Result.success(merged.size))
+                },
+                onFailure = { err ->
+                    onResult(Result.failure(err))
+                }
+            )
+        }
     }
 
     fun updateCreateUpiForm(transform: (CreateUpiFormState) -> CreateUpiFormState) {

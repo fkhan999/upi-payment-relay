@@ -73,6 +73,50 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
+                val backupHistoryLauncher = rememberLauncherForActivityResult(
+                    ActivityResultContracts.CreateDocument("application/json")
+                ) { uri ->
+                    if (uri != null) {
+                        runCatching {
+                            contentResolver.openOutputStream(uri)?.bufferedWriter()?.use {
+                                it.write(viewModel.exportHistoryJson())
+                            } ?: error("Could not open file for writing.")
+                        }.fold(
+                            onSuccess = {
+                                scope.launch {
+                                    snackbarHostState.showSnackbar("History backed up")
+                                }
+                            },
+                            onFailure = { err ->
+                                scope.launch {
+                                    snackbarHostState.showSnackbar(err.message ?: "Backup failed")
+                                }
+                            }
+                        )
+                    }
+                }
+
+                val restoreHistoryLauncher = rememberLauncherForActivityResult(
+                    ActivityResultContracts.OpenDocument()
+                ) { uri ->
+                    if (uri != null) {
+                        viewModel.importHistoryFromUri(this@MainActivity, uri) { result ->
+                            result.fold(
+                                onSuccess = { count ->
+                                    scope.launch {
+                                        snackbarHostState.showSnackbar("History restored ($count entries)")
+                                    }
+                                },
+                                onFailure = { err ->
+                                    scope.launch {
+                                        snackbarHostState.showSnackbar(err.message ?: "Restore failed")
+                                    }
+                                }
+                            )
+                        }
+                    }
+                }
+
                 val backDestination = when (uiState.currentScreen) {
                     RelayScreen.QR_RELAY -> RelayScreen.REQUEST
                     RelayScreen.TOOLS -> RelayScreen.REQUEST
@@ -160,6 +204,12 @@ class MainActivity : ComponentActivity() {
                                 onDeleteHistoryEntry = viewModel::deleteHistoryEntry,
                                 onDeleteHistoryGroup = viewModel::deleteHistoryByIds,
                                 onClearScannedHistory = viewModel::clearScannedHistory,
+                                onBackupHistory = {
+                                    backupHistoryLauncher.launch("upi-relay-history-backup.json")
+                                },
+                                onRestoreHistory = {
+                                    restoreHistoryLauncher.launch(arrayOf("application/json", "text/plain"))
+                                },
                                 onUpdateCreateUpiForm = viewModel::updateCreateUpiForm,
                                 onGenerateCustomUpiQr = viewModel::generateCustomUpiQr,
                                 onUpdateBankForm = viewModel::updateBankForm,
