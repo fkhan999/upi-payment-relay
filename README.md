@@ -1,82 +1,125 @@
 # UPI Payment Relay (Android)
 
-An offline-first Android utility that registers as a `upi://pay` intent handler, extracts incoming UPI payment request details, and displays a standards-compatible QR code so another person can scan and pay using their own UPI app.
+An offline-first Android utility that acts as a **`upi://pay` intent receiver and QR payment relay**, plus built-in UPI QR tools.
 
-> **Important:** This app **never executes payments**, never collects UPI PINs, OTPs, or bank credentials, and cannot verify whether a payment succeeded. Payment verification is the responsibility of the recipient.
+When your own bank or UPI app is temporarily unavailable, you can select **UPI Payment Relay** from an app or website's UPI payment prompt, generate a standards-compatible QR code, and let a friend scan and pay on your behalf from their own UPI app.
+
+> **Important Security & Verification Notice**
+> - This app **never executes payments** and **never collects** UPI PINs, OTPs, or bank credentials.
+> - This app **cannot verify** whether a payment succeeded. Payment confirmation is the responsibility of the recipient and original merchant/app.
+> - All QR generation, QR decoding, and URI parsing happen **100% offline** on-device.
+
+---
+
+## Features
+
+### 1. UPI Intent Receiver & Confirmation (`PaymentRequestScreen`)
+- Registers for `ACTION_VIEW` (`CATEGORY_DEFAULT` + `CATEGORY_BROWSABLE`) on `upi://pay` (and fallback `upi:` scheme handling).
+- Extracts and displays all parameters accurately without silent mutation:
+  - Payee Name (`pn`), Payee VPA (`pa`), Amount (`am`), Currency (`cu`)
+  - Transaction Note (`tn`), Transaction Reference (`tr`), Merchant Code (`mc`), Transaction ID (`tid`), Minimum Amount (`mam`), Mode (`mode`), Org ID (`orgid`), Reference URL (`url`), Signature (`sign`), and any extra parameters.
+- Surfaces validation warnings (e.g., missing payee name, open amount, non-INR currency, signed/expiring merchant intents) and rejects malformed/unsupported URIs gracefully.
+- Includes a launcher mode to paste/test `upi://pay` URIs or load a sample payment request.
+
+### 2. QR Payment Relay (`QrRelayScreen`)
+- Generates an offline 800×800 high-contrast QR code (`com.google.zxing:core`) on a pure white card for reliable scanning even in Dark Mode.
+- Actions alongside the QR:
+  - **Copy payment details** — copies payee, VPA, amount, note, reference, and URI to clipboard.
+  - **Share payment URI** — opens the Android share sheet with the reconstructed `upi://pay?...` URI.
+  - **Regenerate QR** — re-renders the QR bitmap.
+  - **Open in Another UPI App** — forwards the `upi://pay` intent to other installed UPI apps via `Intent.createChooser` (excluding UPI Payment Relay itself via `Intent.EXTRA_EXCLUDE_COMPONENTS`).
+  - **Mark Payment Done** — shows an **"Are you sure?"** confirmation dialog reminding you that payment is not verified by this app, then clears the request and returns to the source app (`finish()`).
+
+### 3. Payment Instructions (`InstructionsScreen`)
+- Clear 5-step guide for the person scanning and completing the payment, plus verification reminders.
+
+### 4. UPI Tools (`ToolsScreen`)
+- **Scan QR to Retrieve UPI ID**:
+  - Scan via **Camera** (`zxing-android-embedded` offline viewfinder) or pick a QR screenshot from **Gallery** (decoded offline via ZXing).
+  - Extracts and displays the Payee UPI ID (`pa`), Payee Name, and Amount with **Copy UPI ID** and **Open in Relay**.
+- **Account No + IFSC to UPI QR**:
+  - Converts a bank Account Number (6–20 digits) + 11-character IFSC code into the official NPCI IFSC VPA (`<account>@<ifsc>.ifsc.npci`), with optional Payee Name, Amount, and Note, and generates a scannable UPI QR code.
 
 ---
 
 ## Android & UPI Intent-Resolution Limitations
 
-Before relying on this app across all merchants, note the following platform and ecosystem constraints:
-
-1. **Android 11+ Package Visibility (`<queries>`)**: Apps targeting API 30+ only see `upi://pay` handlers if they declare `<queries>` for the `upi` scheme. Most payment SDKs do this, but apps that hardcode an allowlist of known PSP packages (e.g., Google Pay, PhonePe, Paytm) in `<queries>` or call `Intent.setPackage(...)` will not display third-party handlers.
-2. **Custom Payment-Gateway Choosers**: Some merchant apps and SDKs render their own in-app UPI app picker filtered to NPCI-certified PSP apps or vendor-specific schemes (`tez://`, `phonepe://`, `paytmmp://`) rather than firing a generic `ACTION_VIEW` for `upi://pay`.
-3. **No PSP Callback (`startActivityForResult`)**: Because this app relays payment via QR to another device rather than executing a PSP transaction locally, merchant apps waiting on an `ActivityResult` (`Status=SUCCESS&txnId=...`) will not automatically receive confirmation. Always confirm payment status with the recipient/merchant separately.
-4. **Dynamic Merchant Timeouts**: Intents containing `sign` or `url` parameters may have short merchant-side expiration windows.
+1. **Android 11+ Package Visibility (`<queries>`)**: Apps targeting API 30+ can only see `upi://pay` handlers if they declare `<queries>` for the `upi` scheme. Apps that hardcode an allowlist of known PSP packages or call `Intent.setPackage(...)` will not show third-party handlers.
+2. **Custom Payment-Gateway Choosers**: Some merchant apps and SDKs render custom in-app pickers filtered to NPCI-certified PSP apps or vendor-specific schemes (`tez://`, `phonepe://`, `paytmmp://`) instead of firing a generic `upi://pay` chooser.
+3. **No PSP Callback (`startActivityForResult`)**: Because payment happens on another person's device, this app does not return a `Status=SUCCESS` PSP result. Modern merchant apps typically poll their own backend/gateway when you return to them; always verify with the recipient/merchant directly.
+4. **Dynamic Merchant Timeouts**: Intents carrying `sign` or `url` parameters may expire quickly on the merchant's side.
 
 ---
 
-## Architecture
+## Project Structure
 
-- **Kotlin + Jetpack Compose + Material 3** (Gradle Kotlin DSL)
-- **Domain layer** (`domain/model`, `domain/upi`):
-  - `UpiUriParser`: Pure-Kotlin `upi://pay` parser and validator (preserves critical parameters without silent mutation; decodes `%XX` UTF-8 sequences without corrupting `+` in base64 signatures).
-  - `UpiUriBuilder`: Reconstructs standards-compatible `upi://pay?...` URIs with RFC 3986 percent-encoding (`%20` for spaces).
-- **Data layer** (`data/qr`):
-  - `QrCodeGenerator`: Generates 800×800 high-contrast QR bitmaps completely offline via `com.google.zxing:core`.
-- **UI layer** (`ui/`):
-  - `RelayViewModel` + `RelayUiState`: Lifecycle-safe state management with intent-token deduplication (`onCreate` when `savedInstanceState == null` + `onNewIntent` with `launchMode="singleTop"`).
-  - **Screen 1 (`PaymentRequestScreen`)**: Displays extracted Payee Name, Payee UPI ID (`pa`), Amount (`am`), Note (`tn`), Reference (`tr`), and additional parameters, plus validation warnings and **Generate Payment QR**.
-  - **Screen 2 (`QrRelayScreen`)**: High-contrast QR code on a pure white card, scan instructions, summary, **Copy payment details**, **Share payment URI**, **Regenerate QR**, and **Back to payment details**.
-  - **Screen 3 (`InstructionsScreen`)**: Step-by-step guide for the person scanning and paying.
+```text
+app/src/main/
+├── AndroidManifest.xml                  # Launcher + upi://pay intent filters, CAMERA permission, <queries>
+├── java/com/upirelay/app/
+│   ├── MainActivity.kt                  # singleTop intent handling, onNewIntent, chooser & clipboard helpers
+│   ├── data/qr/
+│   │   ├── QrCodeGenerator.kt           # Offline ZXing QR bitmap generator
+│   │   └── QrImageDecoder.kt            # Offline ZXing gallery image QR decoder
+│   ├── domain/
+│   │   ├── model/UpiPaymentRequest.kt   # Immutable request model & validation warnings
+│   │   └── upi/
+│   │       ├── UpiUriParser.kt          # Pure-Kotlin upi://pay parser & validator
+│   │       ├── UpiUriBuilder.kt         # RFC 3986 upi://pay URI reconstructor
+│   │       └── BankAccountUpiBuilder.kt # Account No + IFSC -> <acct>@<ifsc>.ifsc.npci builder
+│   └── ui/
+│       ├── RelayUiState.kt              # Screen, intent, QR, scanner, and bank-form state
+│       ├── RelayViewModel.kt            # Lifecycle-safe state management & token deduplication
+│       ├── components/RelayComponents.kt
+│       ├── screens/
+│       │   ├── PaymentRequestScreen.kt
+│       │   ├── QrRelayScreen.kt
+│       │   ├── InstructionsScreen.kt
+│       │   └── ToolsScreen.kt
+│       └── theme/Theme.kt
+└── res/
+    ├── drawable/ic_launcher_background.xml
+    ├── drawable/ic_launcher_foreground.xml
+    └── mipmap-anydpi-v26/ic_launcher*.xml
+
+app/src/test/java/com/upirelay/app/domain/upi/
+├── UpiUriParserAndBuilderTest.kt
+└── BankAccountUpiBuilderTest.kt
+```
 
 ---
 
-## Building the APK in Google Colab
+## Building the APK
 
-A ready-to-run Colab notebook is included at [`build_apk_colab.ipynb`](build_apk_colab.ipynb):
+### Option 1: GitHub Actions (Automatic)
+Every push to `main` triggers [`.github/workflows/build-apk.yml`](.github/workflows/build-apk.yml), which sets up JDK 17 + Gradle 8.9, runs `testDebugUnitTest assembleDebug`, and uploads **`upi-payment-relay-debug-apk`** under the repository's **Actions** tab.
 
-1. Zip this project directory:
-   ```bash
-   zip -r upi_intent.zip . -x "*.git*"
-   ```
-2. Open [Google Colab](https://colab.research.google.com/), upload `build_apk_colab.ipynb`, and run the 4 cells in order.
-3. The notebook installs OpenJDK 17, Gradle 8.9, and Android SDK 35, runs `gradle testDebugUnitTest assembleDebug`, and downloads `app-debug.apk`.
+### Option 2: Google Colab
+Open [`build_apk_colab.ipynb`](build_apk_colab.ipynb) in Google Colab and run Cells 1 → 4 in order to clone the repo, run unit tests, and download `app-debug.apk`.
 
-## Building Locally in Android Studio
-
-1. Open `/Users/fkhan/upi_intent` in **Android Studio** (Ladybug or newer) with JDK 17 and Android SDK 35.
-2. Let Gradle sync dependencies.
-3. Run unit tests:
-   ```bash
-   gradle testDebugUnitTest
-   ```
-4. Build debug APK:
-   ```bash
-   gradle assembleDebug
-   ```
-   Output: `app/build/outputs/apk/debug/app-debug.apk`
+### Option 3: Android Studio / Local CLI
+Requires **JDK 17** and **Android SDK 35**:
+```bash
+gradle testDebugUnitTest assembleDebug
+```
+Output APK: `app/build/outputs/apk/debug/app-debug.apk`
 
 ---
 
 ## Testing via ADB
 
-Install the APK on a connected Android device/emulator:
-
+Install on a connected device or emulator:
 ```bash
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
 Simulate an incoming UPI payment intent:
-
 ```bash
 adb shell am start -a android.intent.action.VIEW \
   -d "upi://pay?pa=merchant@okaxis&pn=Fresh%20Mart&am=249.50&cu=INR&tn=Order%204821&tr=TXN001"
 ```
 
-Test a new intent while the app is already running (`onNewIntent`):
-
+Simulate a new intent while the app is already open (`onNewIntent`):
 ```bash
 adb shell am start -a android.intent.action.VIEW \
   -d "upi://pay?pa=friend@ybl&pn=Rahul&am=150&cu=INR&tn=Dinner"
