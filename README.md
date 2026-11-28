@@ -66,6 +66,7 @@ When your own bank or UPI app is temporarily unavailable, you can select **UPI P
 2. **Custom Payment-Gateway Choosers**: Some merchant apps and SDKs render custom in-app pickers filtered to NPCI-certified PSP apps or vendor-specific schemes (`tez://`, `phonepe://`, `paytmmp://`) instead of firing a generic `upi://pay` chooser.
 3. **No PSP Callback (`startActivityForResult`)**: Because payment happens on another person's device, this app does not return a `Status=SUCCESS` PSP result. Modern merchant apps typically poll their own backend/gateway when you return to them; always verify with the recipient/merchant directly.
 4. **Dynamic Merchant Timeouts**: Intents carrying `sign` or `url` parameters may expire quickly on the merchant's side.
+5. **Wallet / e₹ Compatibility**: This app relays any standard `upi://pay` intent (including supported wallet or e₹ load flows, subject to the provider's terms and interoperability rules).
 
 ---
 
