@@ -35,11 +35,12 @@ jobs:
 
       - name: Rename APK for distribution
         run: |
+          REPO_NAME="${GITHUB_REPOSITORY##*/}"
           TAG_NAME="${GITHUB_REF_NAME:-dev}"
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then
-            APK_NAME="UPI-Payment-Relay-${TAG_NAME}.apk"
+            APK_NAME="${REPO_NAME}-${TAG_NAME}.apk"
           else
-            APK_NAME="UPI-Payment-Relay-debug.apk"
+            APK_NAME="${REPO_NAME}-debug.apk"
           fi
           cp app/build/outputs/apk/debug/app-debug.apk "$APK_NAME"
           echo "APK_PATH=$APK_NAME" >> "$GITHUB_ENV"
@@ -47,7 +48,7 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: upi-payment-relay-apk
+          name: ${{ github.event.repository.name }}-apk
           path: ${{ env.APK_PATH }}
           if-no-files-found: error
 
