@@ -158,6 +158,7 @@ class MainActivity : ComponentActivity() {
                                 onRelayScannedUpi = viewModel::relayScannedUpi,
                                 onOpenHistoryEntry = viewModel::openHistoryEntry,
                                 onDeleteHistoryEntry = viewModel::deleteHistoryEntry,
+                                onDeleteHistoryGroup = viewModel::deleteHistoryByIds,
                                 onClearScannedHistory = viewModel::clearScannedHistory,
                                 onUpdateCreateUpiForm = viewModel::updateCreateUpiForm,
                                 onGenerateCustomUpiQr = viewModel::generateCustomUpiQr,

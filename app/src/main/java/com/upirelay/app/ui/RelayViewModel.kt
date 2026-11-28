@@ -174,6 +174,11 @@ class RelayViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(scannedHistory = updated) }
     }
 
+    fun deleteHistoryByIds(ids: Set<String>) {
+        val updated = historyStore.removeByIds(ids)
+        _uiState.update { it.copy(scannedHistory = updated) }
+    }
+
     fun clearScannedHistory() {
         val updated = historyStore.clear()
         _uiState.update { it.copy(scannedHistory = updated) }

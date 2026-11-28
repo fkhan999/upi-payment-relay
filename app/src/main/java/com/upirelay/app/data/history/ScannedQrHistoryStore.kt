@@ -66,7 +66,13 @@ class ScannedQrHistoryStore(context: Context) {
             currency = currency,
             scannedAtMillis = System.currentTimeMillis()
         )
-        val updated = (listOf(entry) + current).take(MAX_ENTRIES)
+        val updated = listOf(entry) + current
+        save(updated)
+        return updated
+    }
+
+    fun removeByIds(ids: Set<String>): List<ScannedQrHistoryEntry> {
+        val updated = loadAll().filterNot { it.id in ids }
         save(updated)
         return updated
     }
@@ -102,6 +108,5 @@ class ScannedQrHistoryStore(context: Context) {
     companion object {
         private const val PREFS_NAME = "upi_relay_history"
         private const val KEY_HISTORY = "scanned_qr_history"
-        private const val MAX_ENTRIES = 50
     }
 }

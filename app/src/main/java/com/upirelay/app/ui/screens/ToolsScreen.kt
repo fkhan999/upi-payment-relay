@@ -61,6 +61,7 @@ fun ToolsScreen(
     onRelayScannedUpi: () -> Unit,
     onOpenHistoryEntry: (ScannedQrHistoryEntry) -> Unit,
     onDeleteHistoryEntry: (String) -> Unit,
+    onDeleteHistoryGroup: (Set<String>) -> Unit,
     onClearScannedHistory: () -> Unit,
     onUpdateCreateUpiForm: ((CreateUpiFormState) -> CreateUpiFormState) -> Unit,
     onGenerateCustomUpiQr: () -> Unit,
@@ -68,7 +69,13 @@ fun ToolsScreen(
     onGenerateBankQr: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val dateFormatter = remember { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT) }
+    val timeFormatter = remember { DateFormat.getTimeInstance(DateFormat.SHORT) }
+    val dateHeaderFormatter = remember { DateFormat.getDateInstance(DateFormat.MEDIUM) }
+    val groupedHistory = remember(scannedHistory) {
+        scannedHistory.groupBy { entry ->
+            dateHeaderFormatter.format(Date(entry.scannedAtMillis))
+        }
+    }
 
     Column(
         modifier = modifier
@@ -285,65 +292,96 @@ fun ToolsScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 } else {
-                    scannedHistory.forEachIndexed { index, entry ->
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                    groupedHistory.entries.forEachIndexed { groupIndex, (dateLabel, entries) ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = if (groupIndex > 0) 6.dp else 0.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "$dateLabel (${entries.size})",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            TextButton(
+                                onClick = {
+                                    onDeleteHistoryGroup(entries.map { it.id }.toSet())
+                                }
                             ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = entry.payeeVpa ?: entry.rawUri,
-                                        style = MaterialTheme.typography.bodyMedium.copy(
-                                            fontFamily = FontFamily.Monospace
-                                        ),
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                    val subtitleParts = buildList {
-                                        entry.payeeName?.let { add(it) }
-                                        entry.amount?.let { add(formatUpiAmount(it, entry.currency)) }
-                                        add(dateFormatter.format(Date(entry.scannedAtMillis)))
-                                    }
-                                    Text(
-                                        text = subtitleParts.joinToString(" • "),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                IconButton(onClick = { onDeleteHistoryEntry(entry.id) }) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.DeleteOutline,
-                                        contentDescription = "Delete history entry"
-                                    )
-                                }
-                            }
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                entry.payeeVpa?.let { vpa ->
-                                    OutlinedButton(
-                                        onClick = { onCopyUpiId(vpa) },
-                                        modifier = Modifier.weight(1f)
-                                    ) {
-                                        Text("Copy UPI ID")
-                                    }
-                                }
-                                Button(
-                                    onClick = { onOpenHistoryEntry(entry) },
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Text("Open in Relay")
-                                }
+                                Text("Delete Day")
                             }
                         }
 
-                        if (index < scannedHistory.lastIndex) {
+                        entries.forEachIndexed { index, entry ->
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = entry.payeeVpa ?: entry.rawUri,
+                                            style = MaterialTheme.typography.bodyMedium.copy(
+                                                fontFamily = FontFamily.Monospace
+                                            ),
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                        val subtitleParts = buildList {
+                                            entry.payeeName?.let { add(it) }
+                                            entry.amount?.let { add(formatUpiAmount(it, entry.currency)) }
+                                            add(timeFormatter.format(Date(entry.scannedAtMillis)))
+                                        }
+                                        Text(
+                                            text = subtitleParts.joinToString(" • "),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    IconButton(onClick = { onDeleteHistoryEntry(entry.id) }) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.DeleteOutline,
+                                            contentDescription = "Delete history entry"
+                                        )
+                                    }
+                                }
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    entry.payeeVpa?.let { vpa ->
+                                        OutlinedButton(
+                                            onClick = { onCopyUpiId(vpa) },
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            Text("Copy UPI ID")
+                                        }
+                                    }
+                                    Button(
+                                        onClick = { onOpenHistoryEntry(entry) },
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Text("Open in Relay")
+                                    }
+                                }
+                            }
+
+                            if (index < entries.lastIndex) {
+                                HorizontalDivider(
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                                    modifier = Modifier.padding(vertical = 4.dp)
+                                )
+                            }
+                        }
+
+                        if (groupIndex < groupedHistory.size - 1) {
                             HorizontalDivider(
-                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                                modifier = Modifier.padding(vertical = 4.dp)
+                                color = MaterialTheme.colorScheme.outlineVariant,
+                                modifier = Modifier.padding(vertical = 6.dp)
                             )
                         }
                     }
