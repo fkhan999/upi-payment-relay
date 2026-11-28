@@ -1,0 +1,179 @@
+package com.upirelay.app
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.upirelay.app.domain.model.UpiPaymentRequest
+import com.upirelay.app.ui.IntentState
+import com.upirelay.app.ui.RelayScreen
+import com.upirelay.app.ui.RelayViewModel
+import com.upirelay.app.ui.components.RelayTopBar
+import com.upirelay.app.ui.components.formatUpiAmount
+import com.upirelay.app.ui.screens.InstructionsScreen
+import com.upirelay.app.ui.screens.PaymentRequestScreen
+import com.upirelay.app.ui.screens.QrRelayScreen
+import com.upirelay.app.ui.theme.UpiPaymentRelayTheme
+import kotlinx.coroutines.launch
+import java.util.UUID
+
+class MainActivity : ComponentActivity() {
+
+    private val viewModel: RelayViewModel by viewModels()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+
+        // Process initial intent only on fresh launch (not on configuration-change recreation)
+        if (savedInstanceState == null) {
+            dispatchIncomingIntent(intent)
+        }
+
+        setContent {
+            UpiPaymentRelayTheme {
+                val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+                val snackbarHostState = remember { SnackbarHostState() }
+                val scope = rememberCoroutineScope()
+
+                val backDestination = when (uiState.currentScreen) {
+                    RelayScreen.QR_RELAY -> RelayScreen.REQUEST
+                    RelayScreen.INSTRUCTIONS -> if (uiState.intentState is IntentState.Valid &&
+                        uiState.qrState !is com.upirelay.app.ui.QrState.Idle
+                    ) {
+                        RelayScreen.QR_RELAY
+                    } else {
+                        RelayScreen.REQUEST
+                    }
+                    RelayScreen.REQUEST -> null
+                }
+
+                BackHandler(enabled = backDestination != null) {
+                    backDestination?.let { viewModel.navigateTo(it) }
+                }
+
+                val topBarTitle = when (uiState.currentScreen) {
+                    RelayScreen.REQUEST -> "Payment Request"
+                    RelayScreen.QR_RELAY -> "QR Payment Relay"
+                    RelayScreen.INSTRUCTIONS -> "Payment Instructions"
+                }
+
+                Scaffold(
+                    topBar = {
+                        RelayTopBar(
+                            title = topBarTitle,
+                            showBack = backDestination != null,
+                            onBack = { backDestination?.let { viewModel.navigateTo(it) } },
+                            onOpenInstructions = if (uiState.currentScreen != RelayScreen.INSTRUCTIONS) {
+                                { viewModel.navigateTo(RelayScreen.INSTRUCTIONS) }
+                            } else {
+                                null
+                            }
+                        )
+                    },
+                    snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
+                ) { innerPadding ->
+                    when (uiState.currentScreen) {
+                        RelayScreen.REQUEST -> {
+                            PaymentRequestScreen(
+                                intentState = uiState.intentState,
+                                manualUriInput = uiState.manualUriInput,
+                                onManualUriChange = viewModel::onManualUriChange,
+                                onSubmitManualUri = viewModel::submitManualUri,
+                                onLoadSample = viewModel::loadSampleRequest,
+                                onGenerateQr = viewModel::generatePaymentQr,
+                                onClearRequest = viewModel::clearRequest,
+                                onOpenInstructions = { viewModel.navigateTo(RelayScreen.INSTRUCTIONS) },
+                                modifier = Modifier.padding(innerPadding)
+                            )
+                        }
+
+                        RelayScreen.QR_RELAY -> {
+                            val validState = uiState.intentState as? IntentState.Valid
+                            if (validState != null) {
+                                QrRelayScreen(
+                                    request = validState.request,
+                                    reconstructedUri = validState.reconstructedUri,
+                                    qrState = uiState.qrState,
+                                    onCopyDetails = {
+                                        copyPaymentDetails(validState.request, validState.reconstructedUri)
+                                        scope.launch {
+                                            snackbarHostState.showSnackbar("Payment details copied to clipboard")
+                                        }
+                                    },
+                                    onShareUri = { uri -> sharePaymentUri(uri) },
+                                    onRegenerateQr = viewModel::regenerateQr,
+                                    onBackToDetails = { viewModel.navigateTo(RelayScreen.REQUEST) },
+                                    onOpenInstructions = { viewModel.navigateTo(RelayScreen.INSTRUCTIONS) },
+                                    modifier = Modifier.padding(innerPadding)
+                                )
+                            } else {
+                                viewModel.navigateTo(RelayScreen.REQUEST)
+                            }
+                        }
+
+                        RelayScreen.INSTRUCTIONS -> {
+                            InstructionsScreen(
+                                onBack = {
+                                    viewModel.navigateTo(backDestination ?: RelayScreen.REQUEST)
+                                },
+                                modifier = Modifier.padding(innerPadding)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        dispatchIncomingIntent(intent)
+    }
+
+    private fun dispatchIncomingIntent(incoming: Intent?) {
+        if (incoming?.action != Intent.ACTION_VIEW) return
+        val dataString = incoming.dataString ?: incoming.data?.toString()
+        val token = UUID.randomUUID().toString()
+        viewModel.onIncomingUri(rawUri = dataString, intentToken = token)
+    }
+
+    private fun copyPaymentDetails(request: UpiPaymentRequest, uri: String) {
+        val summary = buildString {
+            appendLine("UPI Payment Request")
+            appendLine("Payee: ${request.payeeName ?: "Not provided"}")
+            appendLine("UPI ID: ${request.payeeVpa}")
+            appendLine("Amount: ${formatUpiAmount(request.amount, request.currency)}")
+            request.transactionNote?.let { appendLine("Note: $it") }
+            request.transactionRef?.let { appendLine("Ref: $it") }
+            append("URI: $uri")
+        }
+        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        clipboard.setPrimaryClip(ClipData.newPlainText("UPI Payment Details", summary))
+    }
+
+    private fun sharePaymentUri(uri: String) {
+        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, "UPI Payment Request")
+            putExtra(Intent.EXTRA_TEXT, uri)
+        }
+        startActivity(Intent.createChooser(sendIntent, "Share UPI Payment URI"))
+    }
+}
