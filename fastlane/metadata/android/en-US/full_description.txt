@@ -1,0 +1,19 @@
+UPI Payment Relay lets another person scan and pay your UPI bill from their phone when your own bank or UPI app is unavailable.
+
+When you tap "Pay with UPI" in a mobile app or website on Android, no QR code is shown on screen. Select UPI Payment Relay to display the payment details and generate a standards-compatible QR code offline so a friend can scan and pay on your behalf.
+
+Features:
+* Receives standard upi://pay intents and displays Payee Name, UPI ID, Amount, Note, and Reference
+* Generates high-contrast QR codes 100% offline using ZXing
+* Share QR as a PNG image or share the payment URI
+* Open in another UPI app or return to the source app with confirmation
+* Built-in UPI Tools:
+  - Scan QR (Camera or Gallery) to retrieve UPI IDs
+  - Date-wise Scanned QR History with offline JSON Backup & Restore
+  - Create Payment QR from any UPI ID
+  - Bank Account Number + IFSC to NPCI UPI QR generator
+
+Privacy & Disclaimer:
+* Zero internet permission — everything runs 100% offline on-device.
+* Does not execute payments, collect PINs/OTPs, or verify payment completion.
+* Not affiliated with NPCI, RBI, any bank, or any financial institution.

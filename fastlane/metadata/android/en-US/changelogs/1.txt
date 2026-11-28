@@ -1,0 +1,5 @@
+Initial release:
+- Receive upi://pay intents and display payment details
+- Generate offline high-contrast QR codes (ZXing)
+- Share QR as PNG, copy details, or forward to another UPI app
+- Built-in tools: QR scanner (Camera/Gallery), date-wise history with JSON backup/restore, Create Payment QR, and Account + IFSC to QR
