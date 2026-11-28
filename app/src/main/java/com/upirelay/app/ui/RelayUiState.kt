@@ -1,6 +1,7 @@
 package com.upirelay.app.ui
 
 import android.graphics.Bitmap
+import com.upirelay.app.data.history.ScannedQrHistoryEntry
 import com.upirelay.app.domain.model.UpiPaymentRequest
 
 enum class RelayScreen {
@@ -52,11 +53,21 @@ sealed interface QrState {
     data class Error(val message: String) : QrState
 }
 
+data class CreateUpiFormState(
+    val payeeVpa: String = "",
+    val payeeName: String = "",
+    val amount: String = "",
+    val note: String = "",
+    val error: String? = null
+)
+
 data class RelayUiState(
     val intentState: IntentState = IntentState.Empty,
     val qrState: QrState = QrState.Idle,
     val currentScreen: RelayScreen = RelayScreen.REQUEST,
     val manualUriInput: String = "",
     val scannedQrState: ScannedQrState = ScannedQrState.Idle,
+    val scannedHistory: List<ScannedQrHistoryEntry> = emptyList(),
+    val createUpiForm: CreateUpiFormState = CreateUpiFormState(),
     val bankForm: BankAccountFormState = BankAccountFormState()
 )

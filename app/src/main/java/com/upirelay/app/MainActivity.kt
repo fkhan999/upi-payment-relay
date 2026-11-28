@@ -136,6 +136,8 @@ class MainActivity : ComponentActivity() {
                         RelayScreen.TOOLS -> {
                             ToolsScreen(
                                 scannedQrState = uiState.scannedQrState,
+                                scannedHistory = uiState.scannedHistory,
+                                createUpiForm = uiState.createUpiForm,
                                 bankForm = uiState.bankForm,
                                 onScanWithCamera = {
                                     val options = ScanOptions().apply {
@@ -154,6 +156,11 @@ class MainActivity : ComponentActivity() {
                                     }
                                 },
                                 onRelayScannedUpi = viewModel::relayScannedUpi,
+                                onOpenHistoryEntry = viewModel::openHistoryEntry,
+                                onDeleteHistoryEntry = viewModel::deleteHistoryEntry,
+                                onClearScannedHistory = viewModel::clearScannedHistory,
+                                onUpdateCreateUpiForm = viewModel::updateCreateUpiForm,
+                                onGenerateCustomUpiQr = viewModel::generateCustomUpiQr,
                                 onUpdateBankForm = viewModel::updateBankForm,
                                 onGenerateBankQr = viewModel::generateBankAccountQr,
                                 modifier = Modifier.padding(innerPadding)

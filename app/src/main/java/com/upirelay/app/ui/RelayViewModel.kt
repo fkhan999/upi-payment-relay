@@ -1,12 +1,16 @@
 package com.upirelay.app.ui
 
+import android.app.Application
 import android.content.Context
 import android.net.Uri
-import androidx.lifecycle.ViewModel
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.upirelay.app.data.history.ScannedQrHistoryEntry
+import com.upirelay.app.data.history.ScannedQrHistoryStore
 import com.upirelay.app.data.qr.QrCodeGenerator
 import com.upirelay.app.data.qr.QrImageDecoder
 import com.upirelay.app.domain.model.UpiParseResult
+import com.upirelay.app.domain.model.UpiPaymentRequest
 import com.upirelay.app.domain.upi.BankAccountUpiBuilder
 import com.upirelay.app.domain.upi.UpiUriBuilder
 import com.upirelay.app.domain.upi.UpiUriParser
@@ -16,12 +20,15 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-class RelayViewModel(
-    private val qrCodeGenerator: QrCodeGenerator = QrCodeGenerator(),
-    private val qrImageDecoder: QrImageDecoder = QrImageDecoder()
-) : ViewModel() {
+class RelayViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val _uiState = MutableStateFlow(RelayUiState())
+    private val qrCodeGenerator = QrCodeGenerator()
+    private val qrImageDecoder = QrImageDecoder()
+    private val historyStore = ScannedQrHistoryStore(application)
+
+    private val _uiState = MutableStateFlow(
+        RelayUiState(scannedHistory = historyStore.loadAll())
+    )
     val uiState: StateFlow<RelayUiState> = _uiState.asStateFlow()
 
     private var lastProcessedToken: String? = null
@@ -95,8 +102,18 @@ class RelayViewModel(
         }
         when (val parsed = UpiUriParser.parse(rawText)) {
             is UpiParseResult.Success -> {
+                val updatedHistory = historyStore.add(
+                    rawUri = rawText,
+                    payeeVpa = parsed.request.payeeVpa,
+                    payeeName = parsed.request.payeeName,
+                    amount = parsed.request.amount,
+                    currency = parsed.request.currency
+                )
                 _uiState.update {
-                    it.copy(scannedQrState = ScannedQrState.UpiFound(parsed.request, rawText))
+                    it.copy(
+                        scannedQrState = ScannedQrState.UpiFound(parsed.request, rawText),
+                        scannedHistory = updatedHistory
+                    )
                 }
             }
 
@@ -146,6 +163,69 @@ class RelayViewModel(
     fun relayScannedUpi() {
         val found = _uiState.value.scannedQrState as? ScannedQrState.UpiFound ?: return
         processUri(found.rawContent)
+    }
+
+    fun openHistoryEntry(entry: ScannedQrHistoryEntry) {
+        processUri(entry.rawUri)
+    }
+
+    fun deleteHistoryEntry(id: String) {
+        val updated = historyStore.remove(id)
+        _uiState.update { it.copy(scannedHistory = updated) }
+    }
+
+    fun clearScannedHistory() {
+        val updated = historyStore.clear()
+        _uiState.update { it.copy(scannedHistory = updated) }
+    }
+
+    fun updateCreateUpiForm(transform: (CreateUpiFormState) -> CreateUpiFormState) {
+        _uiState.update { it.copy(createUpiForm = transform(it.createUpiForm).copy(error = null)) }
+    }
+
+    fun generateCustomUpiQr() {
+        val form = _uiState.value.createUpiForm
+        val vpa = form.payeeVpa.trim()
+        if (vpa.isEmpty()) {
+            _uiState.update {
+                it.copy(createUpiForm = form.copy(error = "Payee UPI ID (e.g. name@bank) is required."))
+            }
+            return
+        }
+
+        val draft = UpiPaymentRequest(
+            payeeVpa = vpa,
+            payeeName = form.payeeName.trim().takeIf { it.isNotEmpty() },
+            amount = form.amount.trim().takeIf { it.isNotEmpty() },
+            transactionNote = form.note.trim().takeIf { it.isNotEmpty() },
+            currency = "INR",
+            rawUri = ""
+        )
+        val builtUri = UpiUriBuilder.build(draft)
+        when (val parsed = UpiUriParser.parse(builtUri)) {
+            is UpiParseResult.Invalid -> {
+                _uiState.update { it.copy(createUpiForm = form.copy(error = parsed.reason)) }
+            }
+
+            is UpiParseResult.NotUpi -> {
+                _uiState.update { it.copy(createUpiForm = form.copy(error = parsed.reason)) }
+            }
+
+            is UpiParseResult.Success -> {
+                qrGenerationCounter = 0
+                _uiState.update {
+                    it.copy(
+                        intentState = IntentState.Valid(
+                            request = parsed.request,
+                            reconstructedUri = builtUri
+                        ),
+                        qrState = QrState.Generating,
+                        currentScreen = RelayScreen.QR_RELAY
+                    )
+                }
+                renderQrBitmap(builtUri)
+            }
+        }
     }
 
     fun updateBankForm(transform: (BankAccountFormState) -> BankAccountFormState) {

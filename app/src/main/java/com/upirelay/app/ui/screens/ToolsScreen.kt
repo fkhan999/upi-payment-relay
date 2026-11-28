@@ -14,6 +14,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.QrCodeScanner
@@ -21,12 +23,16 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
@@ -34,23 +40,36 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.upirelay.app.data.history.ScannedQrHistoryEntry
 import com.upirelay.app.ui.BankAccountFormState
+import com.upirelay.app.ui.CreateUpiFormState
 import com.upirelay.app.ui.ScannedQrState
 import com.upirelay.app.ui.components.DetailRow
 import com.upirelay.app.ui.components.formatUpiAmount
+import java.text.DateFormat
+import java.util.Date
 
 @Composable
 fun ToolsScreen(
     scannedQrState: ScannedQrState,
+    scannedHistory: List<ScannedQrHistoryEntry>,
+    createUpiForm: CreateUpiFormState,
     bankForm: BankAccountFormState,
     onScanWithCamera: () -> Unit,
     onPickQrImage: () -> Unit,
     onCopyUpiId: (String) -> Unit,
     onRelayScannedUpi: () -> Unit,
+    onOpenHistoryEntry: (ScannedQrHistoryEntry) -> Unit,
+    onDeleteHistoryEntry: (String) -> Unit,
+    onClearScannedHistory: () -> Unit,
+    onUpdateCreateUpiForm: ((CreateUpiFormState) -> CreateUpiFormState) -> Unit,
+    onGenerateCustomUpiQr: () -> Unit,
     onUpdateBankForm: ((BankAccountFormState) -> BankAccountFormState) -> Unit,
     onGenerateBankQr: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val dateFormatter = remember { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT) }
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -225,7 +244,214 @@ fun ToolsScreen(
             }
         }
 
-        // Tool 2: Account No + IFSC to UPI QR Generator
+        // Tool 2: History of Scanned QR Codes
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Outlined.History,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(modifier = Modifier.size(8.dp))
+                        Text(
+                            text = "Scanned QR History",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    if (scannedHistory.isNotEmpty()) {
+                        TextButton(onClick = onClearScannedHistory) {
+                            Text("Clear All")
+                        }
+                    }
+                }
+
+                if (scannedHistory.isEmpty()) {
+                    Text(
+                        text = "No scanned UPI QR codes yet. Scanned QRs are saved locally on this device.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    scannedHistory.forEachIndexed { index, entry ->
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = entry.payeeVpa ?: entry.rawUri,
+                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                            fontFamily = FontFamily.Monospace
+                                        ),
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    val subtitleParts = buildList {
+                                        entry.payeeName?.let { add(it) }
+                                        entry.amount?.let { add(formatUpiAmount(it, entry.currency)) }
+                                        add(dateFormatter.format(Date(entry.scannedAtMillis)))
+                                    }
+                                    Text(
+                                        text = subtitleParts.joinToString(" • "),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                IconButton(onClick = { onDeleteHistoryEntry(entry.id) }) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.DeleteOutline,
+                                        contentDescription = "Delete history entry"
+                                    )
+                                }
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                entry.payeeVpa?.let { vpa ->
+                                    OutlinedButton(
+                                        onClick = { onCopyUpiId(vpa) },
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Text("Copy UPI ID")
+                                    }
+                                }
+                                Button(
+                                    onClick = { onOpenHistoryEntry(entry) },
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text("Open in Relay")
+                                }
+                            }
+                        }
+
+                        if (index < scannedHistory.lastIndex) {
+                            HorizontalDivider(
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                                modifier = Modifier.padding(vertical = 4.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Tool 3: Create Payment QR (UPI ID)
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Outlined.QrCode2,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(modifier = Modifier.size(8.dp))
+                    Text(
+                        text = "Create Payment QR",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+
+                Text(
+                    text = "Generate a scannable UPI QR code from any UPI ID for someone to pay you or another recipient.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                OutlinedTextField(
+                    value = createUpiForm.payeeVpa,
+                    onValueChange = { value ->
+                        onUpdateCreateUpiForm { it.copy(payeeVpa = value) }
+                    },
+                    label = { Text("Payee UPI ID * (e.g. name@bank)") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                OutlinedTextField(
+                    value = createUpiForm.payeeName,
+                    onValueChange = { value ->
+                        onUpdateCreateUpiForm { it.copy(payeeName = value) }
+                    },
+                    label = { Text("Payee Name (optional)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedTextField(
+                        value = createUpiForm.amount,
+                        onValueChange = { value ->
+                            onUpdateCreateUpiForm { it.copy(amount = value) }
+                        },
+                        label = { Text("Amount ₹ (optional)") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.weight(1f)
+                    )
+
+                    OutlinedTextField(
+                        value = createUpiForm.note,
+                        onValueChange = { value ->
+                            onUpdateCreateUpiForm { it.copy(note = value) }
+                        },
+                        label = { Text("Note (optional)") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                createUpiForm.error?.let { err ->
+                    Text(
+                        text = err,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+
+                Button(
+                    onClick = onGenerateCustomUpiQr,
+                    enabled = createUpiForm.payeeVpa.isNotBlank(),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.QrCode2,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.size(8.dp))
+                    Text("Generate Payment QR")
+                }
+            }
+        }
+
+        // Tool 4: Account No + IFSC to UPI QR Generator
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
