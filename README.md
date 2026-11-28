@@ -17,6 +17,10 @@ When your own bank or UPI app is temporarily unavailable, you can select **UPI P
 > - This app **cannot verify** whether a payment succeeded. Payment confirmation is the responsibility of the recipient and original merchant/app.
 > - All QR generation, QR decoding, and URI parsing happen **100% offline** on-device.
 
+> **Disclaimer & Non-Affiliation**
+> - **UPI Payment Relay** is an independent open-source utility and is **not affiliated with, endorsed by, or connected to NPCI, the Reserve Bank of India (RBI), any bank, or any financial institution**.
+> - Use of this application is at the **user's sole discretion**. The user is **solely responsible** for verifying the payee UPI ID, amount, and payment completion before relying on any transaction.
+
 ---
 
 ## Features

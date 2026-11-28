@@ -98,6 +98,11 @@ fun InstructionsScreen(
             body = "UPI Payment Relay never executes payments, never asks for your UPI PIN, OTP, or bank credentials, and cannot automatically verify whether a payment succeeded. Always confirm payment status directly with the recipient or merchant."
         )
 
+        RelayNoticeBanner(
+            title = "Disclaimer & Non-Affiliation",
+            body = "This app is an independent utility and is not affiliated with, endorsed by, or connected to NPCI, RBI, any bank, or any financial institution. You use this app at your sole discretion and are solely responsible for verifying the recipient, amount, and payment outcome."
+        )
+
         Spacer(modifier = Modifier.height(4.dp))
 
         Button(

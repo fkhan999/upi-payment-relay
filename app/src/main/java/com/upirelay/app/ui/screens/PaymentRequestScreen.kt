@@ -147,6 +147,13 @@ private fun ColumnScope.EmptyIntentContent(
     ) {
         Text("View Payment Instructions")
     }
+
+    Text(
+        text = "Not affiliated with NPCI, RBI, or any bank/financial institution. Use at your sole discretion; you are solely responsible for verifying all payments.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 4.dp)
+    )
 }
 
 @Composable
@@ -203,6 +210,13 @@ private fun ColumnScope.InvalidIntentContent(
     ) {
         Text("View Payment Instructions")
     }
+
+    Text(
+        text = "Not affiliated with NPCI, RBI, or any bank/financial institution. Use at your sole discretion; you are solely responsible for verifying all payments.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 4.dp)
+    )
 }
 
 @Composable
