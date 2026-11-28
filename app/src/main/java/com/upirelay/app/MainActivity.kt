@@ -8,6 +8,8 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -46,8 +48,19 @@ class MainActivity : ComponentActivity() {
     private val viewModel: RelayViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        installSplashScreen()
+        val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
+
+        // Show branded splash briefly on normal launcher open; keep instant on UPI intents
+        if (savedInstanceState == null && intent?.action != Intent.ACTION_VIEW) {
+            var keepSplashOnScreen = true
+            splashScreen.setKeepOnScreenCondition { keepSplashOnScreen }
+            Handler(Looper.getMainLooper()).postDelayed(
+                { keepSplashOnScreen = false },
+                LAUNCHER_SPLASH_DURATION_MS
+            )
+        }
+
         enableEdgeToEdge()
 
         // Process initial intent only on fresh launch (not on configuration-change recreation)
@@ -330,5 +343,9 @@ class MainActivity : ComponentActivity() {
             putExtra(Intent.EXTRA_TEXT, uri)
         }
         startActivity(Intent.createChooser(sendIntent, "Share UPI Payment URI"))
+    }
+
+    companion object {
+        private const val LAUNCHER_SPLASH_DURATION_MS = 700L
     }
 }
