@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Refresh
@@ -57,6 +58,7 @@ fun QrRelayScreen(
     qrState: QrState,
     onCopyDetails: () -> Unit,
     onShareUri: (String) -> Unit,
+    onOpenInUpiApp: (String) -> Unit,
     onRegenerateQr: () -> Unit,
     onBackToDetails: () -> Unit,
     onMarkPaymentDone: () -> Unit,
@@ -228,6 +230,19 @@ fun QrRelayScreen(
             ) {
                 Text("Back to payment details")
             }
+        }
+
+        OutlinedButton(
+            onClick = { onOpenInUpiApp(reconstructedUri) },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.size(8.dp))
+            Text("Open in Another UPI App")
         }
 
         Button(

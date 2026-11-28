@@ -1,9 +1,12 @@
 package com.upirelay.app
 
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -171,6 +174,13 @@ class MainActivity : ComponentActivity() {
                                         }
                                     },
                                     onShareUri = { uri -> sharePaymentUri(uri) },
+                                    onOpenInUpiApp = { uri ->
+                                        if (!openInAnotherUpiApp(uri)) {
+                                            scope.launch {
+                                                snackbarHostState.showSnackbar("No other UPI app found on this device")
+                                            }
+                                        }
+                                    },
                                     onRegenerateQr = viewModel::regenerateQr,
                                     onBackToDetails = { viewModel.navigateTo(RelayScreen.REQUEST) },
                                     onMarkPaymentDone = { returnToSourceApp() },
@@ -234,6 +244,22 @@ class MainActivity : ComponentActivity() {
         viewModel.clearRequest()
         if (launchedFromExternalIntent) {
             finish()
+        }
+    }
+
+    private fun openInAnotherUpiApp(uri: String): Boolean {
+        val upiIntent = Intent(Intent.ACTION_VIEW, Uri.parse(uri))
+        val chooser = Intent.createChooser(upiIntent, "Open with UPI App").apply {
+            putExtra(
+                Intent.EXTRA_EXCLUDE_COMPONENTS,
+                arrayOf(ComponentName(this@MainActivity, MainActivity::class.java))
+            )
+        }
+        return try {
+            startActivity(chooser)
+            true
+        } catch (_: ActivityNotFoundException) {
+            false
         }
     }
 
