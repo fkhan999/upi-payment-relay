@@ -4,6 +4,14 @@ An offline-first Android utility that acts as a **`upi://pay` intent receiver an
 
 When your own bank or UPI app is temporarily unavailable, you can select **UPI Payment Relay** from an app or website's UPI payment prompt, generate a standards-compatible QR code, and let a friend scan and pay on your behalf from their own UPI app.
 
+## Why / Use Cases
+
+- **Bank or UPI server downtime:** Your bank's UPI service is temporarily unavailable during checkout, so a friend or family member can pay for you immediately by scanning your screen.
+- **Daily UPI limit or low balance:** You've hit your daily transaction limit or don't have enough balance in the linked account, and someone else is covering the payment.
+- **Secondary / SIM-less device:** You're shopping or paying a bill on a tablet or secondary phone that doesn't have your UPI/banking app installed.
+- **No manual VPA typing:** Merchant intents include exact amounts, transaction references (`tr`), and notes (`tn`) that are tedious and error-prone to type manually—relaying as a QR preserves every parameter intact.
+- **Direct bank transfer via QR:** Generate a scannable UPI QR from just an Account Number and IFSC code when no UPI ID is handy.
+
 > **Important Security & Verification Notice**
 > - This app **never executes payments** and **never collects** UPI PINs, OTPs, or bank credentials.
 > - This app **cannot verify** whether a payment succeeded. Payment confirmation is the responsibility of the recipient and original merchant/app.
@@ -124,3 +132,9 @@ Simulate a new intent while the app is already open (`onNewIntent`):
 adb shell am start -a android.intent.action.VIEW \
   -d "upi://pay?pa=friend@ybl&pn=Rahul&am=150&cu=INR&tn=Dinner"
 ```
+
+---
+
+## License
+
+Licensed under the [MIT License](LICENSE).
