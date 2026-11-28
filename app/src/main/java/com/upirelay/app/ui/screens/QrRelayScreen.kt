@@ -19,6 +19,7 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -30,6 +31,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -58,6 +63,36 @@ fun QrRelayScreen(
     onOpenInstructions: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var showDoneConfirmDialog by remember { mutableStateOf(false) }
+
+    if (showDoneConfirmDialog) {
+        AlertDialog(
+            onDismissRequest = { showDoneConfirmDialog = false },
+            title = { Text("Are you sure?") },
+            text = {
+                Text(
+                    "This app cannot verify whether the payment succeeded. " +
+                        "Have you confirmed with the payer or recipient that the payment is complete?"
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showDoneConfirmDialog = false
+                        onMarkPaymentDone()
+                    }
+                ) {
+                    Text("Yes, Return to App")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDoneConfirmDialog = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -196,7 +231,7 @@ fun QrRelayScreen(
         }
 
         Button(
-            onClick = onMarkPaymentDone,
+            onClick = { showDoneConfirmDialog = true },
             modifier = Modifier
                 .fillMaxWidth()
                 .height(50.dp)
