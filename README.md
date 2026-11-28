@@ -45,6 +45,12 @@ When your own bank or UPI app is temporarily unavailable, you can select **UPI P
 - **Scan QR to Retrieve UPI ID**:
   - Scan via **Camera** (`zxing-android-embedded` offline viewfinder) or pick a QR screenshot from **Gallery** (decoded offline via ZXing).
   - Extracts and displays the Payee UPI ID (`pa`), Payee Name, and Amount with **Copy UPI ID** and **Open in Relay**.
+- **Scanned QR History**:
+  - Automatically saves scanned UPI QR codes locally on-device (no entry limit, no `INTERNET` permission).
+  - Grouped **date-wise** with **Delete Day**, individual entry delete, and **Clear All**.
+  - **Backup & Restore**: Export your full history to a JSON file (`upi-relay-history-backup.json`) and restore/merge it anytime 100% offline.
+- **Create Payment QR**:
+  - Enter any Payee UPI ID (`pa`), plus optional Payee Name, Amount, and Note to generate a scannable UPI QR code.
 - **Account No + IFSC to UPI QR**:
   - Converts a bank Account Number (6–20 digits) + 11-character IFSC code into the official NPCI IFSC VPA (`<account>@<ifsc>.ifsc.npci`), with optional Payee Name, Amount, and Note, and generates a scannable UPI QR code.
 
@@ -66,9 +72,12 @@ app/src/main/
 ├── AndroidManifest.xml                  # Launcher + upi://pay intent filters, CAMERA permission, <queries>
 ├── java/com/upirelay/app/
 │   ├── MainActivity.kt                  # singleTop intent handling, onNewIntent, chooser & clipboard helpers
-│   ├── data/qr/
-│   │   ├── QrCodeGenerator.kt           # Offline ZXing QR bitmap generator
-│   │   └── QrImageDecoder.kt            # Offline ZXing gallery image QR decoder
+│   ├── data/
+│   │   ├── history/
+│   │   │   └── ScannedQrHistoryStore.kt # Local JSON history, date-wise delete, backup & restore
+│   │   └── qr/
+│   │       ├── QrCodeGenerator.kt       # Offline ZXing QR bitmap generator
+│   │       └── QrImageDecoder.kt        # Offline ZXing gallery image QR decoder
 │   ├── domain/
 │   │   ├── model/UpiPaymentRequest.kt   # Immutable request model & validation warnings
 │   │   └── upi/
@@ -99,8 +108,10 @@ app/src/test/java/com/upirelay/app/domain/upi/
 
 ## Building the APK
 
-### Option 1: GitHub Actions (Automatic)
-Every push to `main` triggers [`.github/workflows/build-apk.yml`](.github/workflows/build-apk.yml), which sets up JDK 17 + Gradle 8.9, runs `testDebugUnitTest assembleDebug`, and uploads **`upi-payment-relay-debug-apk`** under the repository's **Actions** tab.
+### Option 1: GitHub Actions (Automatic & Signed Releases)
+Every push to `main` or `v*` tag triggers [`.github/workflows/build-apk.yml`](.github/workflows/build-apk.yml), which sets up JDK 17 + Gradle 8.9, runs `testDebugUnitTest`, builds the APK, and attaches `<repo-name>-<tag>.apk` to GitHub Releases on version tags.
+
+To enable consistent **release APK signing** on GitHub Actions, add these 4 Repository Secrets (`KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`); otherwise it falls back cleanly to `assembleDebug`.
 
 ### Option 2: Google Colab
 Open [`build_apk_colab.ipynb`](build_apk_colab.ipynb) in Google Colab and run Cells 1 → 4 in order to clone the repo, run unit tests, and download `app-debug.apk`.
