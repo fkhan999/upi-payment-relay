@@ -6,10 +6,14 @@ import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import androidx.core.content.FileProvider
+import java.io.File
+import java.io.FileOutputStream
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -247,6 +251,9 @@ class MainActivity : ComponentActivity() {
                                         }
                                     },
                                     onShareUri = { uri -> sharePaymentUri(uri) },
+                                    onShareQrImage = { bitmap ->
+                                        shareQrImage(bitmap, validState.request)
+                                    },
                                     onOpenInUpiApp = { uri ->
                                         if (!openInAnotherUpiApp(uri)) {
                                             scope.launch {
@@ -337,6 +344,28 @@ class MainActivity : ComponentActivity() {
         } catch (_: ActivityNotFoundException) {
             false
         }
+    }
+
+    private fun shareQrImage(bitmap: Bitmap, request: UpiPaymentRequest) {
+        val dir = File(cacheDir, "shared_qr").apply { mkdirs() }
+        val file = File(dir, "upi_payment_qr.png")
+        FileOutputStream(file).use { out ->
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+        }
+        val contentUri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+        val caption = buildString {
+            append("UPI Payment Request")
+            request.payeeName?.let { append(" • $it") }
+            append(" (${request.payeeVpa})")
+            request.amount?.let { append(" • ${formatUpiAmount(it, request.currency)}") }
+        }
+        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "image/png"
+            putExtra(Intent.EXTRA_STREAM, contentUri)
+            putExtra(Intent.EXTRA_TEXT, caption)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        startActivity(Intent.createChooser(sendIntent, "Share UPI QR Image"))
     }
 
     private fun sharePaymentUri(uri: String) {

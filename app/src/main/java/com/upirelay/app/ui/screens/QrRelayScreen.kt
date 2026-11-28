@@ -1,5 +1,6 @@
 package com.upirelay.app.ui.screens
 
+import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -58,6 +59,7 @@ fun QrRelayScreen(
     qrState: QrState,
     onCopyDetails: () -> Unit,
     onShareUri: (String) -> Unit,
+    onShareQrImage: (Bitmap) -> Unit,
     onOpenInUpiApp: (String) -> Unit,
     onRegenerateQr: () -> Unit,
     onBackToDetails: () -> Unit,
@@ -230,6 +232,20 @@ fun QrRelayScreen(
             ) {
                 Text("Back to payment details")
             }
+        }
+
+        OutlinedButton(
+            onClick = { (qrState as? QrState.Ready)?.let { onShareQrImage(it.bitmap) } },
+            enabled = qrState is QrState.Ready,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Share,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.size(8.dp))
+            Text("Share QR Image (PNG)")
         }
 
         OutlinedButton(
